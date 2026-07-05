@@ -1,5 +1,124 @@
-@for (device of devices(); track device.id) {
-    <div>
-        {{ device.name }}
+<mat-toolbar color="primary" class="toolbar">
+    <span>HMI Editor</span>
+
+    <div class="toolbar-actions">
+        <!-- Preview Mode -->
+        <mat-slide-toggle [formControl]="previewControl">
+            Preview
+        </mat-slide-toggle>
+
+        <!-- Upload SVG -->
+        <button mat-icon-button (click)="fileInput.click()">
+            <mat-icon>upload</mat-icon>
+        </button>
+
+        <input #fileInput (input)="onSvgUpload($event)" type="file" hidden accept=".svg"/>
     </div>
-}
+</mat-toolbar>
+
+<div class="container">
+
+    <!-- LEFT PANEL -->
+    <mat-sidenav-container class="sidenav-container">
+
+        <mat-sidenav mode="side" opened class="left-panel">
+
+            <!-- Device Search -->
+            <h3>Devices</h3>
+            <input type="text"
+                   placeholder="Search for a street"
+                   [formControl]="searchControl"
+                   [matAutocomplete]="auto"
+                   class="search-box">
+            <mat-autocomplete #auto="matAutocomplete">
+                @for (device of devices(); track device.id) {
+                    <mat-option [value]="device.id" (click)="selectDevice(device)">{{ device }}</mat-option>
+                }
+            </mat-autocomplete>
+
+            <mat-divider></mat-divider>
+
+            <h3>Recent</h3>
+
+            <mat-list>
+                @for (device of facade.recentDevices(); track device.id) {
+                    <mat-list-item (click)="selectDevice(device)">
+                        {{ device.name }}
+                    </mat-list-item>
+                }
+            </mat-list>
+
+        </mat-sidenav>
+
+        <!-- CENTER -->
+        <mat-sidenav-content>
+
+            <div class="main-layout">
+
+                <!-- SVG CANVAS -->
+                <div class="canvas" #svgContainer (click)="onSvgClick($event)">
+                    <!-- SVG will be injected here -->
+                </div>
+
+
+            </div>
+
+        </mat-sidenav-content>
+        
+        <!-- RIGHT PANEL -->
+        <mat-sidenav mode="side" position="end" opened class="right-panel">
+
+            <h3>Inspector</h3>
+
+            @if (facade.selectedElement(); as selectedElement) {
+
+                <mat-card>
+                    <mat-card-title>Element</mat-card-title>
+
+                    <mat-card-content>
+                        <p><b>ID:</b> {{ selectedElement?.id }}</p>
+                        <p><b>Type:</b> {{ selectedElement?.tagName }}</p>
+                    </mat-card-content>
+                </mat-card>
+
+                <mat-divider></mat-divider>
+
+                <h4>Attributes</h4>
+
+                <mat-form-field appearance="outline">
+                    <mat-label>Fill</mat-label>
+                    <input matInput [(ngModel)]="fillValue"/>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                    <mat-label>Stroke</mat-label>
+                    <input matInput [(ngModel)]="strokeValue"/>
+                </mat-form-field>
+
+                <button mat-raised-button color="primary" (click)="applyChanges()">
+                    Save
+                </button>
+
+            } @else {
+                <p>No element selected</p>
+            }
+
+            <mat-divider></mat-divider>
+
+            <!-- DEVICE INFO -->
+            @if (facade.selectedDevice(); as selectDevice) {
+                <mat-card>
+                    <mat-card-title>Device</mat-card-title>
+
+                    <mat-card-content>
+                        <p><b>Name:</b> {{ selectDevice?.name }}</p>
+                        <p><b>Status:</b> {{ selectDevice?.status }}</p>
+                        <p><b>Last Seen:</b> {{ selectDevice?.lastSeen }}</p>
+                    </mat-card-content>
+                </mat-card>
+            }
+
+        </mat-sidenav>
+    </mat-sidenav-container>
+
+</div>
