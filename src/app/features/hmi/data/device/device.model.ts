@@ -1,5 +1,6 @@
 import { IDevice } from './device.interface';
 import { BaseModel } from '../../../../core/models/base.model';
+import { DeviceStatus } from './types';
 
 export class Device extends BaseModel implements IDevice {
     constructor(
@@ -10,7 +11,7 @@ export class Device extends BaseModel implements IDevice {
         public area?: string,
         public vendor?: string,
         public lastSeen?: string,
-        public status?: string
+        public status?: DeviceStatus
     ) {
         super(id, name);
     }

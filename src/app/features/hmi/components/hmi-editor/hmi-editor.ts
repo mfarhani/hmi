@@ -1,5 +1,4 @@
 import { AfterViewInit, Component, ElementRef, inject, ViewChild } from '@angular/core';
-import { HmiEditorFacade } from '../../services/htmi-facade.service';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatFormField, MatInput, MatLabel } from '@angular/material/input';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
@@ -11,8 +10,9 @@ import { MatOption } from '@angular/material/core';
 import { MatCard, MatCardContent, MatCardTitle } from '@angular/material/card';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocomplete, MatAutocompleteTrigger } from '@angular/material/autocomplete';
-import { SvgService } from '../../services/svg.service';
 import { ISvgElement } from '../../contracts/svg-element.interface';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HmiEditorFacade } from '../../services/hmi-facade.service';
 
 @Component({
     selector: 'dt-hmi-editor',
@@ -45,65 +45,50 @@ import { ISvgElement } from '../../contracts/svg-element.interface';
 })
 export class HmiEditor implements AfterViewInit {
 
+    readonly facade = inject(HmiEditorFacade);
+    devices = this.facade.devices;
+    selectedElementInfo = this.facade.selectedElementInfo;
+
+    @ViewChild('svgContainer', { static: true })
+    svgContainer!: ElementRef<HTMLDivElement>;
+
+    searchControl = new FormControl('');
+    previewControl = new FormControl(false);
 
     constructor() {
         this.facade.loadDevices();
+
+        this.searchControl.valueChanges
+            .pipe(takeUntilDestroyed())
+            .subscribe(query => this.facade.searchDevices(query ?? ''));
     }
 
-    protected fillValue: any;
-    protected strokeValue: any;
-    
-    readonly facade = inject(HmiEditorFacade);
-    devices = this.facade.devices;
-
-    readonly svgService = inject(SvgService);
-    selectedElementInfo = this.svgService.selectedElementInfo;
-    
-    @ViewChild('svgContainer', { static: true })
-    svgContainer!: ElementRef<HTMLDivElement>;
-    
-    searchControl = new FormControl('');
-    previewControl = new FormControl(false);
-    
     ngAfterViewInit(): void {
         this.initSvg();
-        this.bindSearch();
         this.bindPreview();
     }
 
 
     private initSvg(): void {
-        this.svgService.loadSvg(this.svgContainer.nativeElement);
+        this.facade.loadSvg(this.svgContainer.nativeElement);
     }
-    
-    private bindSearch(): void {
-        this.searchControl.valueChanges.pipe().subscribe(query => {
-            this.facade.searchDevices(query ?? '');
-        });
-    }
-    
+
+
     private bindPreview(): void {
         this.previewControl.valueChanges.subscribe(enabled => {
             this.facade.togglePreview(!!enabled);
         });
     }
-    
-    onSvgClick(event: MouseEvent): void {
-        const target = event.target as SVGElement;
 
-        if (!target) return;
 
-        this.svgService.selectSvgElement(target);
-    }
-    
     selectDevice(device: any): void {
         this.facade.selectDevice(device);
     }
-    
+
     applyChanges(el: ISvgElement): void {
-        this.svgService.updateSelectedElementAttributes(el);
+        this.facade.updateSelectedElementAttributes(el);
     }
-    
+
     onSvgUpload(event: Event): void {
         const file = ( event.target as HTMLInputElement ).files?.[ 0 ];
 
@@ -113,7 +98,7 @@ export class HmiEditor implements AfterViewInit {
 
         reader.onload = () => {
             const svgContent = reader.result as string;
-            this.svgService.loadSvgFromString(svgContent, this.svgContainer.nativeElement);
+            this.facade.loadSvgFromString(svgContent, this.svgContainer.nativeElement);
         };
 
         reader.readAsText(file);

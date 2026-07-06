@@ -1,59 +1,70 @@
-# Hmi
+# HMI Editor
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.0.5.
+A lightweight industrial drawing (HMI) viewer and editor built with Angular.
+It loads an SVG plant diagram, allows interaction with elements, device search, and real-time preview mode with status-based coloring.
 
 ## Development server
 
 To start a local development server, run:
 
 ```bash
-ng serve
+npm start
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+This command runs both services simultaneously:
 
-## Code scaffolding
+Angular application (ng serve)
+Mock API server for devices.json
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+using concurrently.
 
-```bash
-ng generate component component-name
-```
+Therefore, there is no need to start the backend or mock server separately.
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## Architecture Decisions
 
-```bash
-ng generate --help
-```
+1. Facade Pattern
 
-## Building
+This project uses the Facade Pattern to separate concerns between the UI and business logic.
 
-To build the project run:
+All logic related to:
 
-```bash
-ng build
-```
+application state management
+device selection and tracking
+search flow and autocomplete behavior
+preview mode coordination
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+is encapsulated inside a dedicated facade layer.
 
-## Running unit tests
+This ensures that Angular components remain presentational only, focusing solely on UI rendering and user interaction, while all business logic is centralized and reusable.
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+2. Core HTTP Base Service
 
-```bash
-ng test
-```
+A reusable BaseHttpService has been implemented in the core layer to abstract common HTTP-related logic such as:
 
-## Running end-to-end tests
+API communication handling
+response mapping and transformation
 
-For end-to-end (e2e) testing, run:
+This separation ensures that feature modules remain independent of low-level HTTP concerns.
 
-```bash
-ng e2e
-```
+Benefits of this approach:
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Reduces code duplication across feature services
+Improves consistency in API handling
+Simplifies the addition of new features and data sources
+Enforces a clear separation between infrastructure and feature logic
 
-## Additional Resources
+## AI Usage Disclosure
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+AI tools were used as a development aid during this project to improve productivity and explore implementation options.
+
+They were specifically used for:
+
+supporting SVG manipulation patterns with D3.js
+
+refining code structure and edge-case handling strategies
+
+assisting with README writing and documentation structure
+
+All architectural decisions, final implementation details, and trade-offs were reviewed, adapted, and validated manually to ensure alignment with the project requirements.
+
+AI was used as a supporting tool, not as an autonomous solution generator.

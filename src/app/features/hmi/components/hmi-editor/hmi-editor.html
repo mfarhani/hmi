@@ -27,9 +27,39 @@
                    [matAutocomplete]="auto"
                    class="search-box">
             <mat-autocomplete #auto="matAutocomplete">
-                @for (device of devices(); track device.id) {
-                    <mat-option [value]="device.id" (click)="selectDevice(device)">{{ device }}</mat-option>
+
+                @if (facade.loading()) {
+
+                    <mat-option disabled="true">
+                        Loading...
+                    </mat-option>
+
+                } @else if (facade.error(); as error) {
+
+                    <mat-option disabled="true">
+                        {{ error }}
+                    </mat-option>
+
+                } @else if (facade.empty()) {
+
+                    <mat-option disabled="true">
+                        No devices found
+                    </mat-option>
+
+                } @else {
+
+                    @for (device of facade.devices(); track device.id) {
+
+                        <mat-option
+                                [value]="device.id"
+                                (onSelectionChange)="selectDevice(device)">
+                            {{ device }}
+                        </mat-option>
+
+                    }
+
                 }
+
             </mat-autocomplete>
 
             <mat-divider></mat-divider>
@@ -39,7 +69,7 @@
             <mat-list>
                 @for (device of facade.recentDevices(); track device.id) {
                     <mat-list-item (click)="selectDevice(device)">
-                        {{ device.name }}
+                        {{ device }}
                     </mat-list-item>
                 }
             </mat-list>
@@ -50,10 +80,23 @@
 
             <div class="main-layout">
 
-                <div class="canvas" #svgContainer (click)="onSvgClick($event)">
+                <div class="canvas" #svgContainer>
                 </div>
 
 
+                <mat-divider></mat-divider>
+
+                @if (facade.selectedDevice(); as selectDevice) {
+                    <mat-card>
+                        <mat-card-title>Device</mat-card-title>
+
+                        <mat-card-content>
+                            <p><b>Name:</b> {{ selectDevice }}</p>
+                            <p><b>Status:</b> {{ selectDevice?.status }}</p>
+                            <p><b>Last Seen:</b> {{ selectDevice?.lastSeen }}</p>
+                        </mat-card-content>
+                    </mat-card>
+                }
             </div>
 
         </mat-sidenav-content>
@@ -64,7 +107,7 @@
 
             @if (selectedElementInfo(); as selectedElement) {
 
-                <mat-card>
+                <mat-card class="element-info">
                     <mat-card-title>Element</mat-card-title>
 
                     <mat-card-content>
@@ -79,30 +122,17 @@
                 @for (attr of selectedElement.attributes; track attr.value) {
                     <mat-form-field appearance="outline">
                         <mat-label>{{ attr.name }}</mat-label>
-                        <input matInput [(ngModel)]="attr.value"/>
+                        <input matInput [(ngModel)]="attr.value" [disabled]="facade.previewMode()"/>
                     </mat-form-field>
                 }
 
-                <button mat-raised-button color="primary" (click)="applyChanges(selectedElement)">
+                <button mat-raised-button color="primary" (click)="applyChanges(selectedElement)"
+                        [disabled]="facade.previewMode()">
                     Save
                 </button>
 
             } @else {
                 <p>No element selected</p>
-            }
-
-            <mat-divider></mat-divider>
-
-            @if (facade.selectedDevice(); as selectDevice) {
-                <mat-card>
-                    <mat-card-title>Device</mat-card-title>
-
-                    <mat-card-content>
-                        <p><b>Name:</b> {{ selectDevice?.name }}</p>
-                        <p><b>Status:</b> {{ selectDevice?.status }}</p>
-                        <p><b>Last Seen:</b> {{ selectDevice?.lastSeen }}</p>
-                    </mat-card-content>
-                </mat-card>
             }
 
         </mat-sidenav>

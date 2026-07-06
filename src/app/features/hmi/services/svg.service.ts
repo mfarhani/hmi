@@ -1,14 +1,20 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import * as d3 from 'd3';
 import { ISvgAttribute } from '../contracts/svg-attribute.interface';
 import { Optional } from '../../../core/types/optional';
 import { IDevice } from '../data/device/device.interface';
 import { ISvgElement } from '../contracts/svg-element.interface';
+import { HmiStore } from './hmi-store.service';
+import { MatDialog } from '@angular/material/dialog';
+import { AddLabelDialogComponent } from '../components/add-label-dialog/add-label-dialog.component';
+import { DeviceStatus } from '../data/device/types';
 
 @Injectable({ providedIn: 'root' })
 
 export class SvgService {
+
+    private store = inject(HmiStore);
 
     private svgContainer = signal<HTMLElement | null>(null);
     private svg: SVGSVGElement | null = null;
@@ -17,7 +23,14 @@ export class SvgService {
 
     readonly selectedElementInfo = signal<ISvgElement | null>(null);
 
-    constructor(private http: HttpClient) {
+    private isPreview(): boolean {
+        return this.store.previewMode();
+    }
+
+    constructor(
+        private http: HttpClient,
+        private _matDialog: MatDialog
+    ) {
     }
 
     loadSvg(container: HTMLElement): void {
@@ -25,38 +38,124 @@ export class SvgService {
 
         this.http
             .get('plant.svg', { responseType: 'text' })
-            .subscribe(svg => {
-                container.innerHTML = svg;
-                this.setSvg(container.querySelector('svg') as SVGSVGElement);
+            .subscribe({
+                next: svg => this.renderSvg(svg, container),
+                error: err => {
+                    console.error('Failed to load SVG', err);
+                }
             });
     }
 
     loadSvgFromString(svg: string, container: HTMLElement): void {
         this.svgContainer.set(container);
-        container.innerHTML = svg;
-        this.setSvg(container.querySelector('svg') as SVGSVGElement);
+        this.renderSvg(svg, container);
+    }
+
+    private renderSvg(svgContent: string, container: HTMLElement): void {
+
+        const svgElement = this.parseSvg(svgContent);
+
+        container.replaceChildren(svgElement);
+
+        this.setSvg(svgElement);
+    }
+
+    private parseSvg(svgContent: string): SVGSVGElement {
+
+        const parser = new DOMParser();
+
+        const document = parser.parseFromString(
+            svgContent,
+            'image/svg+xml'
+        );
+
+        const parserError = document.querySelector('parsererror');
+
+        if (parserError) {
+            throw new Error('Invalid SVG document.');
+        }
+
+        const svg = document.documentElement;
+
+        if (!( svg instanceof SVGSVGElement )) {
+            throw new Error('The document does not contain a valid <svg> root element.');
+        }
+
+        return document.importNode(svg, true);
     }
 
 
-    setSvg(svg: SVGSVGElement): void {
+    private setSvg(svg: SVGSVGElement): void {
         this.svg = svg;
         this.initializeEvents();
     }
 
-    initializeEvents(): void {
+    private initializeEvents(): void {
         if (!this.svg) return;
-        d3.select(this.svg).selectAll('*')
-            .on('click', (event: MouseEvent) => {
 
-                event.stopPropagation();
-                const element = event.currentTarget as SVGGraphicsElement;
+        d3.select(this.svg)
+            .on('click', this.handleClick)
+            .on('contextmenu', this.handleContextMenu);
+    }
 
-                this.selectSvgElement(element);
 
-            });
+    private handleClick = (event: MouseEvent): void => {
+        event.stopPropagation();
+
+        const element = event.target;
+
+        if (element === this.svg) return;
+
+        this.selectSvgElement(element);
+    };
+
+
+    private handleContextMenu = (event: MouseEvent): void => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const element = event.target;
+
+
+        if (element !== this.svg) {
+            this.selectSvgElement(element);
+        }
+
+
+        const [ x, y ] = d3.pointer(event, this.svg);
+
+
+        const dialogRef = this._matDialog.open(AddLabelDialogComponent);
+        dialogRef.afterClosed().subscribe(result => {
+            if (!result) return;
+            this.addLabel(x, y, result);
+        });
+
+
+    };
+
+
+    private addLabel(x: number, y: number, text: string): void {
+
+        if (!this.svg) return;
+
+
+        d3.select(this.svg)
+            .append('text')
+            .attr('x', x)
+            .attr('y', y)
+            .attr('font-size', 16)
+            .attr('font-family', 'Arial')
+            .attr('fill', 'black')
+            .text(text);
+
     }
 
     selectSvgElement(el: any): void {
+        if (this.isPreview()) {
+            return;
+        }
+
         d3.select(this.svg).selectAll('.selected')
             .classed('selected', false);
 
@@ -82,7 +181,9 @@ export class SvgService {
     }
 
     updateSelectedElementAttributes(element: ISvgElement): void {
-        console.log(element);
+        if (this.isPreview()) {
+            return;
+        }
 
         const el = this.selectedElementSignal();
 
@@ -93,45 +194,63 @@ export class SvgService {
         this.selectedElementInfo.set(element);
     }
 
-    highlightSvgByDevice(device: any): void {
-        const container = this.svgContainer();
+    highlightSvgByDevice(device: IDevice): void {
 
-        if (!container) return;
+        if (!this.svg) return;
 
-        const el = container.querySelector(
-            `[data-device-id="${ device.id }"], [data-device-id="${ device.code }"]`
-        ) as SVGGraphicsElement;
+        const selector = `[data-device-id="${ device.id }"], [data-device-id="${ device.code }"]`;
 
-        if (!el) return;
+        const selection = d3
+            .select(this.svg)
+            .selectAll<SVGGraphicsElement, unknown>(selector);
 
-        // this.clearPreviousSelection();
-        el.classList.add('selected');
-        this.selectedElementSignal.set(el);
+        if (selection.empty()) return;
+
+        d3.select(this.svg)
+            .selectAll('.highlighted')
+            .classed('highlighted', false);
+
+        selection.classed('highlighted', true);
+    }
+
+    updateDeviceStatusColors(devices: Optional<IDevice[]>): void {
+        this.applyStatusColors(devices);
     }
 
     private applyStatusColors(devices: Optional<IDevice[]>): void {
-        const container = this.svgContainer();
 
-        if (!container) return;
+        if (!this.svg || !devices?.length) {
+            return;
+        }
 
-        const elements = container.querySelectorAll('[data-device-id]');
+        d3.select(this.svg)
+            .selectAll<SVGGraphicsElement, unknown>('[data-device-id]')
+            .each((_, index, nodes) => {
 
-        elements.forEach((el: any) => {
-            const deviceId = el.getAttribute('data-device-id');
+                const element = nodes[ index ];
 
-            const device = devices?.find(d =>
-                d.id === deviceId || d.code === deviceId
-            );
+                this.storeOriginalFill(element);
 
-            if (!device) return;
+                const deviceId = element.getAttribute('data-device-id');
 
-            const color = this.mapStatusToColor(device?.status);
+                const device = devices.find(device =>
+                    device.id === deviceId ||
+                    device.code === deviceId
+                );
 
-            el.setAttribute('fill', color);
-        });
+                if (!device) {
+                    return;
+                }
+
+                const color = this.mapStatusToColor(device.status);
+
+                d3.select(element)
+                    .attr('fill', color);
+
+            });
     }
 
-    private mapStatusToColor(status?: string): string {
+    private mapStatusToColor(status?: DeviceStatus): string {
         switch (status) {
             case 'running':
                 return 'green';
@@ -141,6 +260,33 @@ export class SvgService {
                 return 'red';
             default:
                 return 'black';
+        }
+    }
+
+    clearStatusColors(): void {
+
+        if (!this.svg) return;
+
+        d3.select(this.svg)
+            .selectAll<SVGGraphicsElement, unknown>('[data-device-id]')
+            .each((_, i, nodes) => {
+
+                const el = nodes[ i ] as SVGGraphicsElement;
+
+                const originalFill = el.getAttribute('data-original-fill');
+
+                if (originalFill != null) {
+                    d3.select(el).attr('fill', originalFill);
+                }
+
+            });
+
+    }
+
+    private storeOriginalFill(el: SVGGraphicsElement): void {
+        if (!el.getAttribute('data-original-fill')) {
+            const currentFill = d3.select(el).attr('fill');
+            el.setAttribute('data-original-fill', currentFill ?? '');
         }
     }
 }
