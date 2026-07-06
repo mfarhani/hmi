@@ -1,5 +1,5 @@
 import { AfterViewInit, Component, ElementRef, inject, ViewChild } from '@angular/core';
-import { HmiEditorFacade } from '../../data/facade/htmi-facade.service';
+import { HmiEditorFacade } from '../../services/htmi-facade.service';
 import { MatToolbar } from '@angular/material/toolbar';
 import { MatFormField, MatInput, MatLabel } from '@angular/material/input';
 import { MatSlideToggle } from '@angular/material/slide-toggle';
@@ -11,6 +11,8 @@ import { MatOption } from '@angular/material/core';
 import { MatCard, MatCardContent, MatCardTitle } from '@angular/material/card';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocomplete, MatAutocompleteTrigger } from '@angular/material/autocomplete';
+import { SvgService } from '../../services/svg.service';
+import { ISvgElement } from '../../contracts/svg-element.interface';
 
 @Component({
     selector: 'dt-hmi-editor',
@@ -50,89 +52,58 @@ export class HmiEditor implements AfterViewInit {
 
     protected fillValue: any;
     protected strokeValue: any;
-    // =========================
-    // FACADE (single source of truth)
-    // =========================
+    
     readonly facade = inject(HmiEditorFacade);
     devices = this.facade.devices;
 
-    // =========================
-    // VIEW REFS
-    // =========================
+    readonly svgService = inject(SvgService);
+    selectedElementInfo = this.svgService.selectedElementInfo;
+    
     @ViewChild('svgContainer', { static: true })
     svgContainer!: ElementRef<HTMLDivElement>;
-
-    // =========================
-    // UI CONTROLS
-    // =========================
+    
     searchControl = new FormControl('');
     previewControl = new FormControl(false);
-
-    // =========================
-    // LIFECYCLE
-    // =========================
+    
     ngAfterViewInit(): void {
         this.initSvg();
         this.bindSearch();
         this.bindPreview();
     }
 
-    // =========================
-    // INIT SVG
-    // =========================
-    private initSvg(): void {
-        this.facade.loadSvg(this.svgContainer.nativeElement);
-    }
 
-    // =========================
-    // SEARCH (debounced + reactive)
-    // =========================
+    private initSvg(): void {
+        this.svgService.loadSvg(this.svgContainer.nativeElement);
+    }
+    
     private bindSearch(): void {
         this.searchControl.valueChanges.pipe().subscribe(query => {
             this.facade.searchDevices(query ?? '');
         });
     }
-
-    // =========================
-    // PREVIEW MODE
-    // =========================
+    
     private bindPreview(): void {
         this.previewControl.valueChanges.subscribe(enabled => {
             this.facade.togglePreview(!!enabled);
         });
     }
-
-    // =========================
-    // SVG CLICK HANDLER
-    // =========================
+    
     onSvgClick(event: MouseEvent): void {
         const target = event.target as SVGElement;
 
         if (!target) return;
 
-        this.facade.selectSvgElement(target);
+        this.svgService.selectSvgElement(target);
     }
-
-    // =========================
-    // DEVICE SELECTION (from UI)
-    // =========================
+    
     selectDevice(device: any): void {
         this.facade.selectDevice(device);
     }
-
-    // =========================
-    // APPLY ATTRIBUTE CHANGES
-    // =========================
-    applyChanges(): void {
-        this.facade.updateSelectedElementAttributes({
-            fill: this.fillValue,
-            stroke: this.strokeValue
-        });
+    
+    applyChanges(el: ISvgElement): void {
+        this.svgService.updateSelectedElementAttributes(el);
     }
-
-    // =========================
-    // FILE UPLOAD SVG
-    // =========================
+    
     onSvgUpload(event: Event): void {
         const file = ( event.target as HTMLInputElement ).files?.[ 0 ];
 
@@ -142,7 +113,7 @@ export class HmiEditor implements AfterViewInit {
 
         reader.onload = () => {
             const svgContent = reader.result as string;
-            this.facade.loadSvgFromString(svgContent, this.svgContainer.nativeElement);
+            this.svgService.loadSvgFromString(svgContent, this.svgContainer.nativeElement);
         };
 
         reader.readAsText(file);

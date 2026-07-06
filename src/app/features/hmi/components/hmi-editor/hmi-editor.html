@@ -2,12 +2,10 @@
     <span>HMI Editor</span>
 
     <div class="toolbar-actions">
-        <!-- Preview Mode -->
         <mat-slide-toggle [formControl]="previewControl">
             Preview
         </mat-slide-toggle>
 
-        <!-- Upload SVG -->
         <button mat-icon-button (click)="fileInput.click()">
             <mat-icon>upload</mat-icon>
         </button>
@@ -18,12 +16,10 @@
 
 <div class="container">
 
-    <!-- LEFT PANEL -->
     <mat-sidenav-container class="sidenav-container">
 
         <mat-sidenav mode="side" opened class="left-panel">
 
-            <!-- Device Search -->
             <h3>Devices</h3>
             <input type="text"
                    placeholder="Search for a street"
@@ -50,27 +46,23 @@
 
         </mat-sidenav>
 
-        <!-- CENTER -->
         <mat-sidenav-content>
 
             <div class="main-layout">
 
-                <!-- SVG CANVAS -->
                 <div class="canvas" #svgContainer (click)="onSvgClick($event)">
-                    <!-- SVG will be injected here -->
                 </div>
 
 
             </div>
 
         </mat-sidenav-content>
-        
-        <!-- RIGHT PANEL -->
+
         <mat-sidenav mode="side" position="end" opened class="right-panel">
 
             <h3>Inspector</h3>
 
-            @if (facade.selectedElement(); as selectedElement) {
+            @if (selectedElementInfo(); as selectedElement) {
 
                 <mat-card>
                     <mat-card-title>Element</mat-card-title>
@@ -84,18 +76,14 @@
                 <mat-divider></mat-divider>
 
                 <h4>Attributes</h4>
+                @for (attr of selectedElement.attributes; track attr.value) {
+                    <mat-form-field appearance="outline">
+                        <mat-label>{{ attr.name }}</mat-label>
+                        <input matInput [(ngModel)]="attr.value"/>
+                    </mat-form-field>
+                }
 
-                <mat-form-field appearance="outline">
-                    <mat-label>Fill</mat-label>
-                    <input matInput [(ngModel)]="fillValue"/>
-                </mat-form-field>
-
-                <mat-form-field appearance="outline">
-                    <mat-label>Stroke</mat-label>
-                    <input matInput [(ngModel)]="strokeValue"/>
-                </mat-form-field>
-
-                <button mat-raised-button color="primary" (click)="applyChanges()">
+                <button mat-raised-button color="primary" (click)="applyChanges(selectedElement)">
                     Save
                 </button>
 
@@ -105,7 +93,6 @@
 
             <mat-divider></mat-divider>
 
-            <!-- DEVICE INFO -->
             @if (facade.selectedDevice(); as selectDevice) {
                 <mat-card>
                     <mat-card-title>Device</mat-card-title>
