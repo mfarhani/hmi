@@ -1,0 +1,141 @@
+<mat-toolbar color="primary" class="toolbar">
+    <span>HMI Editor</span>
+
+    <div class="toolbar-actions">
+        <mat-slide-toggle [formControl]="previewControl">
+            Preview
+        </mat-slide-toggle>
+
+        <button mat-icon-button (click)="fileInput.click()">
+            <mat-icon>upload</mat-icon>
+        </button>
+
+        <input #fileInput (input)="onSvgUpload($event)" type="file" hidden accept=".svg"/>
+    </div>
+</mat-toolbar>
+
+<div class="container">
+
+    <mat-sidenav-container class="sidenav-container">
+
+        <mat-sidenav mode="side" opened class="left-panel">
+
+            <h3>Devices</h3>
+            <input type="text"
+                   placeholder="Search for a street"
+                   [formControl]="searchControl"
+                   [matAutocomplete]="auto"
+                   class="search-box">
+            <mat-autocomplete #auto="matAutocomplete">
+
+                @if (facade.loading()) {
+
+                    <mat-option disabled="true">
+                        Loading...
+                    </mat-option>
+
+                } @else if (facade.error(); as error) {
+
+                    <mat-option disabled="true">
+                        {{ error }}
+                    </mat-option>
+
+                } @else if (facade.empty()) {
+
+                    <mat-option disabled="true">
+                        No devices found
+                    </mat-option>
+
+                } @else {
+
+                    @for (device of facade.devices(); track device.id) {
+
+                        <mat-option
+                                [value]="device.id"
+                                (onSelectionChange)="selectDevice(device)">
+                            {{ device }}
+                        </mat-option>
+
+                    }
+
+                }
+
+            </mat-autocomplete>
+
+            <mat-divider></mat-divider>
+
+            <h3>Recent</h3>
+
+            <mat-list>
+                @for (device of facade.recentDevices(); track device.id) {
+                    <mat-list-item (click)="selectDevice(device)">
+                        {{ device }}
+                    </mat-list-item>
+                }
+            </mat-list>
+
+        </mat-sidenav>
+
+        <mat-sidenav-content>
+
+            <div class="main-layout">
+
+                <div class="canvas" #svgContainer>
+                </div>
+
+
+                <mat-divider></mat-divider>
+
+                @if (facade.selectedDevice(); as selectDevice) {
+                    <mat-card>
+                        <mat-card-title>Device</mat-card-title>
+
+                        <mat-card-content>
+                            <p><b>Name:</b> {{ selectDevice }}</p>
+                            <p><b>Status:</b> {{ selectDevice?.status }}</p>
+                            <p><b>Last Seen:</b> {{ selectDevice?.lastSeen }}</p>
+                        </mat-card-content>
+                    </mat-card>
+                }
+            </div>
+
+        </mat-sidenav-content>
+
+        <mat-sidenav mode="side" position="end" opened class="right-panel">
+
+            <h3>Inspector</h3>
+
+            @if (selectedElementInfo(); as selectedElement) {
+
+                <mat-card class="element-info">
+                    <mat-card-title>Element</mat-card-title>
+
+                    <mat-card-content>
+                        <p><b>ID:</b> {{ selectedElement?.id }}</p>
+                        <p><b>Type:</b> {{ selectedElement?.tagName }}</p>
+                    </mat-card-content>
+                </mat-card>
+
+                <mat-divider></mat-divider>
+
+                <h4>Attributes</h4>
+                @for (attr of selectedElement.attributes; track attr.value) {
+                    <mat-form-field appearance="outline">
+                        <mat-label>{{ attr.name }}</mat-label>
+                        <input matInput [(ngModel)]="attr.value" [disabled]="facade.previewMode()"/>
+                    </mat-form-field>
+                }
+
+                <button mat-raised-button color="primary" (click)="applyChanges(selectedElement)"
+                        [disabled]="facade.previewMode()">
+                    Save
+                </button>
+
+            } @else {
+                <p>No element selected</p>
+            }
+
+        </mat-sidenav>
+    </mat-sidenav-container>
+
+</div>
