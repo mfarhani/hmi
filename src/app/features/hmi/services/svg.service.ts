@@ -5,6 +5,8 @@ import { ISvgAttribute } from '../contracts/svg-attribute.interface';
 import { Optional } from '../../../core/types/optional';
 import { IDevice } from '../data/device/device.interface';
 import { ISvgElement } from '../contracts/svg-element.interface';
+import { MatDialog } from '@angular/material/dialog';
+import { AddLabelDialogComponent } from '../components/add-label-dialog/add-label-dialog.component';
 
 @Injectable({ providedIn: 'root' })
 
@@ -17,7 +19,10 @@ export class SvgService {
 
     readonly selectedElementInfo = signal<ISvgElement | null>(null);
 
-    constructor(private http: HttpClient) {
+    constructor(
+        private http: HttpClient,
+        private _matDialog: MatDialog
+    ) {
     }
 
     loadSvg(container: HTMLElement): void {
@@ -45,15 +50,61 @@ export class SvgService {
 
     initializeEvents(): void {
         if (!this.svg) return;
-        d3.select(this.svg).selectAll('*')
-            .on('click', (event: MouseEvent) => {
 
-                event.stopPropagation();
-                const element = event.currentTarget as SVGGraphicsElement;
+        d3.select(this.svg)
+            .on('click', this.handleClick)
+            .on('contextmenu', this.handleContextMenu);
+    }
 
-                this.selectSvgElement(element);
 
-            });
+    private handleClick = (event: MouseEvent): void => {
+        event.stopPropagation();
+
+        const element = event.target;
+
+        if (element === this.svg) return;
+
+        this.selectSvgElement(element);
+    };
+
+
+    private handleContextMenu = (event: MouseEvent): void => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const element = event.target;
+
+
+        if (element !== this.svg) this.selectSvgElement(element);
+
+
+        const [x, y] = d3.pointer(event, this.svg);
+
+      
+        const dialogRef = this._matDialog.open(AddLabelDialogComponent);
+        dialogRef.afterClosed().subscribe(result => {
+            if(!result) return;
+            this.addLabel(x, y, result);
+        })
+
+
+    };
+
+
+    private addLabel(x: number, y: number, text: string): void {
+
+        if (!this.svg) return;
+
+
+        d3.select(this.svg)
+            .append("text")
+            .attr("x", x)
+            .attr("y", y)
+            .attr("font-size", 16)
+            .attr("font-family", "Arial")
+            .attr("fill", "black")
+            .text(text);
+
     }
 
     selectSvgElement(el: any): void {
@@ -74,10 +125,10 @@ export class SvgService {
 
     private readAttributes(element: SVGGraphicsElement): ISvgAttribute[] {
 
-        return Array.from(element.attributes).map(attr => ( {
+        return Array.from(element.attributes).map(attr => ({
             name: attr.name,
             value: attr.value
-        } ));
+        }));
 
     }
 
@@ -99,7 +150,7 @@ export class SvgService {
         if (!container) return;
 
         const el = container.querySelector(
-            `[data-device-id="${ device.id }"], [data-device-id="${ device.code }"]`
+            `[data-device-id="${device.id}"], [data-device-id="${device.code}"]`
         ) as SVGGraphicsElement;
 
         if (!el) return;

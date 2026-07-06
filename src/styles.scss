@@ -7,16 +7,12 @@
 
 html {
   height: 100%;
-  @include mat.theme(
-                  (
-                          color: (
-                                  primary: mat.$magenta-palette,
-                                  tertiary: mat.$violet-palette,
-                          ),
-                          typography: Roboto,
-                          density: 0,
-                  )
-  );
+  @include mat.theme((color: (primary: mat.$magenta-palette,
+        tertiary: mat.$violet-palette,
+      ),
+      typography: Roboto,
+      density: 0,
+    ));
 }
 
 body {
@@ -40,6 +36,5 @@ body {
 /* You can add global styles to this file, and also import other style files */
 
 .selected {
-  fill: red;
-  stroke: blue;
+  filter: drop-shadow(0 0 5px yellow);
 }

@@ -1,0 +1,10 @@
+<mat-dialog-content>
+    <mat-form-field>
+        <mat-label>Enter your label</mat-label>
+        <input matInput [(ngModel)]="text"/>
+    </mat-form-field>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+    <button matButton (click)="save()">Ok</button>
+    <button matButton mat-dialog-close>Cancel</button>
+</mat-dialog-actions>

@@ -52,19 +52,19 @@ export class HmiEditor implements AfterViewInit {
 
     protected fillValue: any;
     protected strokeValue: any;
-    
+
     readonly facade = inject(HmiEditorFacade);
     devices = this.facade.devices;
 
     readonly svgService = inject(SvgService);
     selectedElementInfo = this.svgService.selectedElementInfo;
-    
+
     @ViewChild('svgContainer', { static: true })
     svgContainer!: ElementRef<HTMLDivElement>;
-    
+
     searchControl = new FormControl('');
     previewControl = new FormControl(false);
-    
+
     ngAfterViewInit(): void {
         this.initSvg();
         this.bindSearch();
@@ -75,37 +75,31 @@ export class HmiEditor implements AfterViewInit {
     private initSvg(): void {
         this.svgService.loadSvg(this.svgContainer.nativeElement);
     }
-    
+
     private bindSearch(): void {
         this.searchControl.valueChanges.pipe().subscribe(query => {
             this.facade.searchDevices(query ?? '');
         });
     }
-    
+
     private bindPreview(): void {
         this.previewControl.valueChanges.subscribe(enabled => {
             this.facade.togglePreview(!!enabled);
         });
     }
-    
-    onSvgClick(event: MouseEvent): void {
-        const target = event.target as SVGElement;
 
-        if (!target) return;
 
-        this.svgService.selectSvgElement(target);
-    }
-    
+
     selectDevice(device: any): void {
         this.facade.selectDevice(device);
     }
-    
+
     applyChanges(el: ISvgElement): void {
         this.svgService.updateSelectedElementAttributes(el);
     }
-    
+
     onSvgUpload(event: Event): void {
-        const file = ( event.target as HTMLInputElement ).files?.[ 0 ];
+        const file = (event.target as HTMLInputElement).files?.[0];
 
         if (!file) return;
 
